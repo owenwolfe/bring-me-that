@@ -42,6 +42,11 @@ class Image_Subscriber(Node):
 		# Make prediction of object detection
 		results = self.model.predict(source=frame, device=0)
 
+		#Display Target Area Box
+		p1 = (160,120) # top left
+		p4 = (480,360) # bottom right
+		cv2.rectangle(frame, p1, p2, color=(0,255,0), thickness=2)
+
 		# Section dervived from https://www.geeksforgeeks.org/computer_vision/object-detection-with-yolo-and-opencv/
 		# Display boxes per detected object in each frame
 		for result in results:
