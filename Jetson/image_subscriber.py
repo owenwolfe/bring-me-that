@@ -32,7 +32,7 @@ class Image_Subscriber(Node):
 		self.bridge = cv_bridge.CvBridge()
 		self.subscription = self.create_subscription(CompressedImage, '/camera/image_compressed', self.image_callback, qos_profile_sensor_data)
 
-		self.model = YOLO("train1.pt")
+		self.model = YOLO("model/train1.pt")
 
 
 	def image_callback(self, message):

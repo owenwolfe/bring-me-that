@@ -33,6 +33,12 @@ Thumbs.db
 
 # Python-generated files
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-
+# Downloaded MediaPipe model
+/body-pose-detection/hand_landmarker.task
