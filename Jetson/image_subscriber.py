@@ -21,6 +21,7 @@ import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import CompressedImage
 from rclpy.qos import qos_profile_sensor_data
+import cv2
 
 from ultralytics import YOLO
 
@@ -41,8 +42,33 @@ class Image_Subscriber(Node):
 		# Make prediction of object detection
 		results = self.model.predict(source=frame, device=0)
 
-		# DEBUG
+		#Display Target Area Box
+		p1 = (160,120) # top left
+		p4 = (480,360) # bottom right
+		cv2.rectangle(frame, p1, p4, color=(0,255,0), thickness=2)
+
+
+		# Section dervived from https://www.geeksforgeeks.org/computer_vision/object-detection-with-yolo-and-opencv/
+		# Display boxes per detected object in each frame
+		for result in results:
+			class_names = result.names
+			for box in result.boxes:
+				if box.conf[0] > 0.4: # Only 40% or higher in confidence will be shown
+					x1,y1,x2,y2 = map(int, box.xyxy[0])
+
+					cls = int(box.cls[0])
+					class_name = class_names[cls]
+					conf = float(box.conf[0])
+					box_color = (255,0,0) # BGR
+					cv2.rectangle(frame, (x1,y1), (x2,y2), box_color, 2)
+					cv2.putText(frame, f"{class_name} {conf:.2f}", (x1, max(y1 - 10, 20)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, box_color, 2)
+
+		########## DEBUG #########
+                # Display Video Frame
+		cv2.imshow('Live Camera Feed', frame)
+		cv2.waitKey(1)
 		self.get_logger().info(f"received frame: {frame.shape}, detections: {len(results[0].boxes)}")
+		#self.get_logger().info(f"received frame: {frame.shape}")
 
 
 def main(args=None):
@@ -53,6 +79,7 @@ def main(args=None):
 
 	node.destroy_node()
 	rclpy.shutdown()
+	cv2.destroyAllWIndows()
 
 if __name__ == "__main__":
 	main()
