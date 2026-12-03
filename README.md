@@ -31,3 +31,5 @@ Running YOLO26 Tennis Bal Detection Model:
 ```bash
 ros2 run image_transport republish raw in:=/camera/image_raw compressed out/compressed:=/camera/image_compressed
 ```
+### Limitations
+- Getting object close to camera may reduce detection confidence
