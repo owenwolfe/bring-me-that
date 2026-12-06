@@ -8,15 +8,15 @@
                 file is intended for an Ubuntu 22.04 with ROS2 and Python 3.10.12
                 environment. The model is a YOLO26 for object detection.
                 Followed and modified the official Ultralytics documentation
-                for "YOLO with ROS Quickstart"
+                for "YOLO with ROS Quickstart". Images are compressed for
+                reduced frame latency.
 
 '''
 import cv_bridge
 import rclpy
 from rclpy.node import Node
-#from rclpy.qos import qos_profile_sensor_data #FOR BEST_EFFORT
 from rclpy.qos import QoSProfile, ReliabilityPolicy
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import CompressedImage
 import cv2
 
 class Image_Publisher(Node):
@@ -27,7 +27,7 @@ class Image_Publisher(Node):
 
 
 		qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
-		self.publisher = self.create_publisher(Image, "/camera/image_raw", qos)
+		self.publisher = self.create_publisher(CompressedImage, "/camera/image_compressed", qos)
 		self.bridge = cv_bridge.CvBridge()
 
 		# OpenCV implementation for camera loading
@@ -41,7 +41,7 @@ class Image_Publisher(Node):
 			self.get_logger().warning("Failed to get camera frame")
 			return
 
-		message = self.bridge.cv2_to_imgmsg(frame, encoding="bgr8")
+		message = self.bridge.cv2_to_compressed_imgmsg(frame, dst_format="jpg")
 		self.publisher.publish(message)
 
 
