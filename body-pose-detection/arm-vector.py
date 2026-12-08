@@ -1,14 +1,21 @@
 """Track arm joints; add your arrow logic in draw_arm_direction()."""
 
+import argparse
 from pathlib import Path
 
 import cv2
 import mediapipe as mp
 
+#to get angle of arrow
+import math
+
 from latest_frame_camera import LatestFrameCamera
 
 
-CAMERA_INDEX = 1
+CAMERA_INDEX = 0
+POINTING_WINDOW_DEG = 35
+POINTING_HOLD_MS = 300
+TURN_SPEED = 0.2  # rad/s
 MODEL_DIR = Path(__file__).resolve().parent
 POSE_MODEL_PATH = MODEL_DIR / "pose_landmarker_lite.task"
 HAND_MODEL_PATH = MODEL_DIR / "hand_landmarker.task"
@@ -28,7 +35,7 @@ def draw_arm_direction(frame, shoulder, elbow, wrist, side):
     
 
 
-def main():
+def main(publish_turn_speed=None):
     for model_path in (POSE_MODEL_PATH, HAND_MODEL_PATH):
         if not model_path.is_file():
             raise FileNotFoundError(f"Download the model to {model_path}")
@@ -50,9 +57,11 @@ def main():
             mp.tasks.vision.HandLandmarker.create_from_options(hand_options) as hands,
             LatestFrameCamera(CAMERA_INDEX) as camera,
         ):
+            held_direction = 0
+            held_since_ms = 0
             for frame, timestamp_ms in camera:
                 #resize frame bc its too small
-                frame = cv2.resize(frame, None, fx=2.25, fy=2.25, interpolation=cv2.INTER_AREA)
+                frame = cv2.resize(frame, None, fx=1, fy=1, interpolation=cv2.INTER_AREA)
                 # Track the latest RGB frame using its capture timestamp.
                 rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
@@ -60,6 +69,8 @@ def main():
                 # Start hand tracking here using the same image and timestamp.
                 hand_result = hands.detect_for_video(image, timestamp_ms)
                 index_tip = None
+
+                point_direction = 0
 
                 if hand_result.hand_landmarks:
                     index_tip = hand_result.hand_landmarks[0][8]
@@ -93,9 +104,27 @@ def main():
                             tip_xy = (int(index_tip.x * width), int(index_tip.y * height))
                             cv2.arrowedLine(frame, wrist, tip_xy, (255, 0, 0), thickness=5)
 
-                        # Add your vector logic in this function.
+                            dx = tip_xy[0] - wrist[0]
+                            dy = tip_xy[1] - wrist[1]
+                            if math.hypot(dx, dy) >= 8:
+                                angle_deg = abs(math.degrees(math.atan2(dy, dx)))
+                                if angle_deg <= POINTING_WINDOW_DEG:
+                                    point_direction = -1  # image right
+                                elif angle_deg >= 180 - POINTING_WINDOW_DEG:
+                                    point_direction = 1  # image left
+
+                        # Add vector logic in this function.
                         draw_arm_direction(frame, shoulder, elbow, wrist, side)
 
+                if point_direction != held_direction:
+                    held_direction = point_direction
+                    held_since_ms = timestamp_ms
+                turn_speed = 0.0
+                if held_direction and timestamp_ms - held_since_ms >= POINTING_HOLD_MS:
+                    turn_speed = held_direction * TURN_SPEED
+                print(f"angular.z: {turn_speed:+.3f} rad/s")
+                if publish_turn_speed is not None:
+                    publish_turn_speed(turn_speed)
                 cv2.imshow("Arm direction", frame)
                 if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
                     break
@@ -103,5 +132,39 @@ def main():
         cv2.destroyAllWindows()
 
 
+def run_with_ros(topic):
+    import rclpy
+    from geometry_msgs.msg import Twist
+    from rclpy.signals import SignalHandlerOptions
+
+    rclpy.init(args=[], signal_handler_options=SignalHandlerOptions.NO)
+    try:
+        node = rclpy.create_node("pointing_turn")
+        try:
+            publisher = node.create_publisher(Twist, topic, 1)
+
+            def publish_turn_speed(speed):
+                message = Twist()
+                message.angular.z = speed
+                publisher.publish(message)
+
+            try:
+                main(publish_turn_speed)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                publish_turn_speed(0.0)
+        finally:
+            node.destroy_node()
+    finally:
+        rclpy.try_shutdown()
+
+
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Track pointing and optionally publish ROS 2 Twist commands.")
+    parser.add_argument("--ros-topic", help="Publish turn speed on this ROS 2 topic, for example /cmd_vel.")
+    args = parser.parse_args()
+    if args.ros_topic:
+        run_with_ros(args.ros_topic)
+    else:
+        main()
