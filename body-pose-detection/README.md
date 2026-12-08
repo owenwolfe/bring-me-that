@@ -5,17 +5,20 @@
 ## 1. Set up the camera computer and robot
 
 - Put the camera computer and Create 3 on the same network with ROS 2 discovery enabled. In the robot's web interface, check **Application → Configuration** for its ROS 2 domain ID and namespace. [Create 3 network and ROS 2 setup](https://iroboteducation.github.io/create3_docs/setup/ubuntu2204/) · [Domain IDs and namespaces](https://iroboteducation.github.io/create3_docs/setup/multi-robot/)
-- Use the system Python for your ROS 2 installation. The commands below use ROS 2 Humble on Ubuntu 22.04, as in the rest of this project. Run them from the repository root in Bash. The camera computer needs a graphical session for the OpenCV preview.
+- Use the system Python for your ROS 2 installation. The commands below use Python 3.10 with ROS 2 Humble on Ubuntu 22.04. Run them from the repository root in Bash. The camera computer needs a graphical session for the OpenCV preview.
 
 ```bash
 cd body-pose-detection
 source /opt/ros/humble/setup.bash
-/usr/bin/python3 -m venv --system-site-packages .venv
-source .venv/bin/activate
-python -m pip install mediapipe opencv-python
+/usr/bin/python3 -m venv --system-site-packages .venv.pointing
+source .venv.pointing/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
 curl -fL -o hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
-python -c 'import cv2, mediapipe, rclpy; from geometry_msgs.msg import Twist'
+python -c 'import numpy, cv2, mediapipe, rclpy; from geometry_msgs.msg import Twist; print("NumPy", numpy.__version__)'
 ```
+
+The pointing environment pins NumPy 1.26.4. Its `opencv-contrib-python` package provides `cv2`. Use this environment for pointing and keep YOLO in its existing environment.
 
 `pose_landmarker_lite.task` is included in the repository. If the wrong camera opens, set `CAMERA_INDEX` in `arm-vector.py` to the correct device index (usually `0` or `1`).
 
