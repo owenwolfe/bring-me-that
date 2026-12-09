@@ -1,5 +1,14 @@
 # bring-me-that
 
+## TO DO
+
+1. **Move MediaPipe to the Jetson.** Review the existing pointing environment if it is still present. Validate pose and hand model initialization and ROS imports in a separate Python environment. Measure CPU usage and preview latency against the Pi, where MobaXterm showed about 90% CPU utilization during pointing. Start with CPU inference for MediaPipe and measure before changing delegates.
+2. **Share the camera stream.** Give Jetson MediaPipe a subscriber to `/camera/image_compressed`. Keep YOLO and MediaPipe in separate ROS processes and Python environments. Confirm that the frames carry usable capture timestamps before associating results.
+3. **Associate pointing with objects.** Compare a pointing ray and YOLO boxes in the same image coordinates. Match results by capture time and reject stale, low-confidence, or ambiguous candidates. A 2D ray alone cannot establish 3D object location.
+4. **Verify movement before retrieval.** Preview the selected object and proposed rotation first. Designate one automatic `/cmd_vel` publisher and verify stopping on tracking loss, stale data, and process exit before enabling fused movement. Retain the Pi pointing demo and working Jetson YOLO pipeline as fallbacks.
+
+
+
 ## Description
 
 ### Project Operation Instructions
