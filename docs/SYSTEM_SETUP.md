@@ -54,7 +54,6 @@ bring-me-that/
 ├── .gitignore
 ├── README.md
 ├── docs/
-│   ├── CONFIGURATION_CHECKLIST.md
 │   ├── STARTUP_GUIDE.md
 │   ├── SYSTEM_SETUP.md
 │   └── TROUBLESHOOTING.md
