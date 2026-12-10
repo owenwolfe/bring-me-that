@@ -1,0 +1,9 @@
+# Inital Pose for camera ready for arm vectors
+ros2 action send_goal /arm_controller/follow_joint_trajectory control_msgs/FollowJointTrajectory \
+"{trajectory: {joint_names: [joint1, joint2, joint3, joint4], points: [{positions: [-0.050621, -0.914252, 1.009820, -1.013961], time_from_start: {sec: 5, nanosec: 0}}]}}" --feedback
+
+
+# Final Dock Pose for resting arm
+ros2 action send_goal /arm_controller/follow_joint_trajectory control_msgs/FollowJointTrajectory \
+"{trajectory: {joint_names: [joint1, joint2, joint3, joint4], points: [{positions: [-0.064427, -0.329805, 1.153553, 0.731708], time_from_start: {sec: 5, nanosec: 0}}]}}" --feedback
+
