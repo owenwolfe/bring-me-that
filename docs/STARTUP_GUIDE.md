@@ -1,6 +1,25 @@
 # Startup guide
 
-Use this file for first time setup. Each command should live in its own terminal unless it outputs once instead of process. See [SYSTEM_SETUP.md for file placement](SYSTEM_SETUP.md#project-files-and-destinations)
+## Start the full stack from the Jetson
+
+1. Power on the Pi, Create 3, and OpenMANIPULATOR-X. Connect the USB camera to the Pi. Keep a current checkout on both computers and set up the ROS workspaces and model files. [System setup](SYSTEM_SETUP.md)
+2. From the Jetson, verify that SSH to the Pi works without a password prompt, for example `ssh -o BatchMode=yes ubuntu@robot-pi true`. Use a Jetson graphical terminal for the previews and keyboard teleoperation.
+3. From the Jetson checkout, run:
+
+   ```bash
+   bash run_robot.sh --pi ubuntu@robot-pi
+   ```
+
+   The Pi checkout defaults to `~/bring-me-that`. Set `--pi-repo` for a different path. The Jetson defaults to `body-pose-detection/.venv.pointing/bin/python` for MediaPipe and `Jetson/model/.venv/bin/python` for YOLO. Pass `--pose-python` and `--yolo-python` to use existing environments, for example `--yolo-python ~/final-project/model/.venv/bin/python`. The launcher sources ROS Humble and the arm overlay on both hosts and passes the Jetson's ROS discovery settings to the Pi. The defaults are domain `30`, Fast DDS, and network discovery.
+
+4. The launcher starts the Pi camera and arm hardware over SSH. When the Jetson receives a camera frame, it starts MediaPipe and YOLO concurrently. Each processes the latest pending frame from the shared stream. MoveIt Servo starts after the arm controllers are active and joint states arrive. Keyboard teleoperation starts after Servo's start and stop services are discoverable. Use the key map in the Jetson terminal. MediaPipe previews pointing, and YOLO displays detections.
+5. Press **Ctrl-C** in the launch terminal to stop the stack, or **Esc** there to exit teleoperation and shut down. The launcher stops teleoperation before Servo and then stops the Pi session. The Pi worker stops its camera and arm launches on SSH input closure or heartbeat loss. Confirm the robot is stationary before powering down.
+
+Use `--vision-only` to run the camera and both models without bringing up the arm. Use `--headless` to suppress both OpenCV windows. Each startup check defaults to 60 seconds. Set `--startup-timeout` to allow more time for a slow boot. If startup times out or a process exits, the launcher reports the failing check or process and shuts down.
+
+## Start components individually
+
+Use the commands below for first-time setup and troubleshooting. Run long-lived commands in separate terminals. [Project file placement](SYSTEM_SETUP.md#project-files-and-destinations)
 
 ## 1. Create 3
 

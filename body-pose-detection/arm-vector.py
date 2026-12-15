@@ -1,7 +1,9 @@
 """Track arm joints; add your arrow logic in draw_arm_direction()."""
 
 import argparse
+from contextlib import contextmanager
 from pathlib import Path
+from time import time_ns
 
 import cv2
 import mediapipe as mp
@@ -35,7 +37,52 @@ def draw_arm_direction(frame, shoulder, elbow, wrist, side):
     
 
 
-def main(publish_turn_speed=None):
+@contextmanager
+def stream_camera(topic):
+    """Yield the latest compressed ROS frame with its capture timestamp."""
+    import rclpy
+    from cv_bridge import CvBridge
+    from rclpy.executors import ExternalShutdownException
+    from rclpy.qos import QoSProfile, ReliabilityPolicy
+    from sensor_msgs.msg import CompressedImage
+
+    rclpy.init(args=[])
+    node = rclpy.create_node("pointing_preview")
+    pending = None
+
+    def receive(message):
+        nonlocal pending
+        pending = message
+
+    def frames():
+        nonlocal pending
+        previous_ms = -1
+        try:
+            while rclpy.ok():
+                rclpy.spin_once(node, timeout_sec=0.1)
+                if pending is None:
+                    continue
+                message, pending = pending, None
+                stamp = message.header.stamp
+                capture_ms = stamp.sec * 1000 + stamp.nanosec // 1_000_000
+                # MediaPipe VIDEO mode requires strictly increasing timestamps.
+                previous_ms = max(capture_ms or time_ns() // 1_000_000, previous_ms + 1)
+                frame = bridge.compressed_imgmsg_to_cv2(message, desired_encoding="bgr8")
+                yield frame, previous_ms
+        except ExternalShutdownException:
+            return
+
+    try:
+        bridge = CvBridge()
+        qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
+        node.create_subscription(CompressedImage, topic, receive, qos)
+        yield frames()
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+def main(publish_turn_speed=None, *, camera_topic=None, preview=True):
     for model_path in (POSE_MODEL_PATH, HAND_MODEL_PATH):
         if not model_path.is_file():
             raise FileNotFoundError(f"Download the model to {model_path}")
@@ -51,11 +98,12 @@ def main(publish_turn_speed=None):
         num_hands=1,
     )
 
+    source = stream_camera(camera_topic) if camera_topic else LatestFrameCamera(CAMERA_INDEX)
     try:
         with (
             mp.tasks.vision.PoseLandmarker.create_from_options(pose_options) as pose,
             mp.tasks.vision.HandLandmarker.create_from_options(hand_options) as hands,
-            LatestFrameCamera(CAMERA_INDEX) as camera,
+            source as camera,
         ):
             held_direction = 0
             held_since_ms = 0
@@ -122,14 +170,17 @@ def main(publish_turn_speed=None):
                 turn_speed = 0.0
                 if held_direction and timestamp_ms - held_since_ms >= POINTING_HOLD_MS:
                     turn_speed = held_direction * TURN_SPEED
-                print(f"angular.z: {turn_speed:+.3f} rad/s")
+                if camera_topic is None:
+                    print(f"angular.z: {turn_speed:+.3f} rad/s")
                 if publish_turn_speed is not None:
                     publish_turn_speed(turn_speed)
-                cv2.imshow("Arm direction", frame)
-                if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
-                    break
+                if preview:
+                    cv2.imshow("Arm direction", frame)
+                    if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
+                        break
     finally:
-        cv2.destroyAllWindows()
+        if preview:
+            cv2.destroyAllWindows()
 
 
 def run_with_ros(topic):
@@ -162,9 +213,17 @@ def run_with_ros(topic):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Track pointing and optionally publish ROS 2 Twist commands.")
-    parser.add_argument("--ros-topic", help="Publish turn speed on this ROS 2 topic, for example /cmd_vel.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--ros-topic", help="Publish local-camera turn speed on this ROS 2 topic.")
+    mode.add_argument("--camera-topic", help="Preview pointing from a ROS 2 compressed camera stream.")
+    parser.add_argument("--headless", action="store_true", help="Run without an OpenCV window.")
     args = parser.parse_args()
     if args.ros_topic:
+        if args.headless:
+            parser.error("--ros-topic requires the pointing preview window")
         run_with_ros(args.ros_topic)
     else:
-        main()
+        try:
+            main(camera_topic=args.camera_topic, preview=not args.headless)
+        except KeyboardInterrupt:
+            pass

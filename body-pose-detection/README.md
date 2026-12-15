@@ -1,6 +1,6 @@
 # Pointing control for the Create 3
 
-For the project Raspberry Pi 4, use the [Pi-specific setup](../docs/SYSTEM_SETUP.md#pi-pointing) with MediaPipe 0.10.18, then follow the [Pi pointing checklist](../docs/TROUBLESHOOTING.md#pi-mediapipe-pointing). The general pointing instructions below use a different MediaPipe version. (**WIP**)
+The [full-stack launcher](../docs/STARTUP_GUIDE.md#start-the-full-stack-from-the-jetson) runs the pointing preview on the Jetson using the Pi's compressed camera stream. The steps below cover the local-camera pointing demo. For the Raspberry Pi 4, see the [Pi-specific setup](../docs/SYSTEM_SETUP.md#pi-pointing-vector-module) and [Pi pointing checklist](../docs/TROUBLESHOOTING.md#pi-mediapipe-pointing).
 
 `arm-vector.py` uses the camera's wrist-to-index-fingertip arrow to command a slow turn in place. The ROS 2 publisher runs on the computer with the gesture camera and sends `geometry_msgs/msg/Twist` directly to the Create 3. YOLO can run alongside it with its existing camera pipeline. If that pipeline already owns the gesture camera, use a separate camera for pointing.
 

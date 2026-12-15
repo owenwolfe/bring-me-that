@@ -16,23 +16,28 @@
 	Requirements:
 		numpy 1.26.4
 '''
+import argparse
+from pathlib import Path
+
 import cv_bridge
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import CompressedImage
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 import cv2
 
 from ultralytics import YOLO
 
 class Image_Subscriber(Node):
-	def __init__(self):
+	def __init__(self, preview=True):
 		'''Initialize the ROS2 node and image interfaces'''
 		super().__init__("image_subscriber")
 		self.bridge = cv_bridge.CvBridge()
-		self.subscription = self.create_subscription(CompressedImage, '/camera/image_compressed', self.image_callback, qos_profile_sensor_data)
-
-		self.model = YOLO("model/train1.pt")
+		self.preview = preview
+		self.model = YOLO(str(Path(__file__).resolve().parent / "model" / "train1.pt"))
+		qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
+		self.subscription = self.create_subscription(CompressedImage, '/camera/image_compressed', self.image_callback, qos)
 
 
 	def image_callback(self, message):
@@ -40,7 +45,10 @@ class Image_Subscriber(Node):
 		frame = self.bridge.compressed_imgmsg_to_cv2(message, desired_encoding="bgr8") # A numpy array retured
 
 		# Make prediction of object detection
-		results = self.model.predict(source=frame, device=0)
+		results = self.model.predict(source=frame, device=0, verbose=False)
+		self.get_logger().debug(f"received frame: {frame.shape}, detections: {len(results[0].boxes)}")
+		if not self.preview:
+			return
 
 		#Display Target Area Box
 		p1 = (160,120) # top left
@@ -63,23 +71,28 @@ class Image_Subscriber(Node):
 					cv2.rectangle(frame, (x1,y1), (x2,y2), box_color, 2)
 					cv2.putText(frame, f"{class_name} {conf:.2f}", (x1, max(y1 - 10, 20)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, box_color, 2)
 
-		########## DEBUG #########
-                # Display Video Frame
 		cv2.imshow('Live Camera Feed', frame)
 		cv2.waitKey(1)
-		self.get_logger().info(f"received frame: {frame.shape}, detections: {len(results[0].boxes)}")
-		#self.get_logger().info(f"received frame: {frame.shape}")
 
 
-def main(args=None):
+def main(args=None, *, preview=True):
 	'''Start the ROS2 node'''
 	rclpy.init(args = args)
-	node = Image_Subscriber()
-	rclpy.spin(node) # Keeps ROS communication alive
-
-	node.destroy_node()
-	rclpy.shutdown()
-	cv2.destroyAllWIndows()
+	try:
+		node = Image_Subscriber(preview=preview)
+		try:
+			rclpy.spin(node)
+		finally:
+			node.destroy_node()
+	except (KeyboardInterrupt, ExternalShutdownException):
+		pass
+	finally:
+		rclpy.try_shutdown()
+		if preview:
+			cv2.destroyAllWindows()
 
 if __name__ == "__main__":
-	main()
+	parser = argparse.ArgumentParser(description="Run YOLO on the Pi camera stream.")
+	parser.add_argument("--headless", action="store_true", help="Run without an OpenCV window.")
+	options, ros_args = parser.parse_known_args()
+	main(ros_args, preview=not options.headless)

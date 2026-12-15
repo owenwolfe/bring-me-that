@@ -53,6 +53,8 @@ Use the repository folder as the parent directory.
 bring-me-that/
 ├── .gitignore
 ├── README.md
+├── run_robot.sh
+├── launch_robot.py
 ├── docs/
 │   ├── STARTUP_GUIDE.md
 │   ├── SYSTEM_SETUP.md
@@ -66,7 +68,7 @@ bring-me-that/
 │   ├── pose.py
 │   ├── requirements.txt
 │   ├── pose_landmarker_lite.task
-│   └── hand_landmarker.task                  # Add on the Pi before running pointing
+│   └── hand_landmarker.task                  # Add on the host running MediaPipe
 └── Jetson/
     ├── image_subscriber.py
     ├── model/
@@ -133,4 +135,18 @@ python -m pip check
 
 ### Jetson YOLO
 
-Reuses `.venv` for model inference. Activate it after. At the moment, use a separate environment for any MediaPipe work.
+Use the existing Jetson YOLO environment with the launcher flag `--yolo-python ~/final-project/model/.venv/bin/python`, or provide its interpreter at `Jetson/model/.venv/bin/python` in the checkout. Place the trained weights at `Jetson/model/train1.pt`.
+
+### Jetson MediaPipe
+
+Create the separate pointing environment in the Jetson checkout. The launcher uses its interpreter directly.
+
+```bash
+source /opt/ros/humble/setup.bash
+cd ~/bring-me-that/body-pose-detection
+/usr/bin/python3 -m venv --system-site-packages .venv.pointing
+.venv.pointing/bin/python -m pip install -r requirements.txt
+.venv.pointing/bin/python -m pip check
+curl -fL -o hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
+.venv.pointing/bin/python -c 'import cv2, cv_bridge, mediapipe, rclpy'
+```

@@ -14,6 +14,7 @@
 '''
 import cv_bridge
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
@@ -32,6 +33,9 @@ class Image_Publisher(Node):
 
 		# OpenCV implementation for camera loading
 		self.camera = cv2.VideoCapture(0)
+		if not self.camera.isOpened():
+			self.camera.release()
+			raise RuntimeError("Could not open camera 0")
 		self.timer = self.create_timer(0.01, self.publish_frame) # 1 second for 10 frames
 
 	def publish_frame(self):
@@ -41,20 +45,25 @@ class Image_Publisher(Node):
 			self.get_logger().warning("Failed to get camera frame")
 			return
 
+		stamp = self.get_clock().now().to_msg()
 		message = self.bridge.cv2_to_compressed_imgmsg(frame, dst_format="jpg")
+		message.header.stamp = stamp
 		self.publisher.publish(message)
 
 
 def main(args=None):
 	rclpy.init(args=args)
-	node = Image_Publisher()
-
 	try:
-		rclpy.spin(node)
+		node = Image_Publisher()
+		try:
+			rclpy.spin(node)
+		finally:
+			node.camera.release()
+			node.destroy_node()
+	except (KeyboardInterrupt, ExternalShutdownException):
+		pass
 	finally:
-		node.camera.release()
-		node.destroy_node()
-		rclpy.shutdown()
+		rclpy.try_shutdown()
 
 if __name__ == "__main__":
 	main()
