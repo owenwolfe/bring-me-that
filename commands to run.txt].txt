@@ -1,0 +1,46 @@
+For every terminal:
+```bash
+source /opt/ros/humble/setup.bash
+source "$HOME/openmanipulator_ws/install/local_setup.bash"
+export ROS_DOMAIN_ID=30 RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_LOCALHOST_ONLY=0
+```
+
+```bash
+echo 1 | sudo tee /sys/bus/usb-serial/devices/ttyUSB0/latency_timer
+cat /sys/bus/usb-serial/devices/ttyUSB0/latency_timer
+```
+
+```bash
+ros2 launch open_manipulator_x_bringup hardware.launch.py \
+  port_name:=/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FT1SF1MR-if00-port0
+```
+
+```bash
+ros2 launch open_manipulator_x_moveit_config servo.launch.py
+```
+
+```bash
+ros2 run open_manipulator_x_teleop open_manipulator_x_teleop
+```
+
+```bash
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+Below is going to be changed to a single terminal 
+
+```bash
+cd "$HOME/bring-me-that"
+/usr/bin/python3 Pi/image_publisher.py
+```
+
+```bash
+cd "$HOME/bring-me-that/Jetson"
+"$HOME/.venvs/bring-me-that-yolo/bin/python" image_subscriber.py
+```
+
+```bash
+cd "$HOME/bring-me-that/body-pose-detection"
+ls -l pose_landmarker_lite.task hand_landmarker.task
+"$HOME/bring-me-that/.env/bin/python" arm-vector.py --ros-topic /cmd_vel
+```
